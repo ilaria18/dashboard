@@ -1724,17 +1724,27 @@ const KEY='babdemo_'+location.pathname.replace(/\W+/g,'_');
 let done;try{done=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{done=new Set()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...done]))}catch{}};
 const rowOf=(el)=>el.closest('li, tr, .vr, [class*="row"], [class*="case"], [class*="item"]')||el.parentElement;
-const keyOf=(row)=>row.textContent.replace(/\s+/g,' ').replace(/\b(Done|Undo|Seen|Fatto|Visto)\b/g,'').trim().slice(0,160);
+const keyOf=(row)=>row.textContent.replace(/\s+/g,' ').replace(/Sen[dt] to coach( ✓)?/g,'').replace(/\b(Done|Undo|Seen|Fatto|Visto)\b/g,'').trim().slice(0,160);
 const TOG=/^(Done|Seen|Fatto|Visto|Undo)$/;const togs=()=>[...root.querySelectorAll('button')].filter(b=>TOG.test((b.dataset.demoToggle||b.textContent).trim()));
 function marks(){for(const el of togs()){const row=rowOf(el);const on=done.has(keyOf(row));row.classList.toggle('demo-done',on);el.dataset.demoToggle=el.dataset.demoToggle||el.textContent;el.textContent=on?'Undo':el.dataset.demoToggle}}
-function show(id,keepScroll){cur=id;const y=window.scrollY;root.innerHTML=D.s[id].map(i=>D.p[i]).join('');marks();if(!keepScroll)window.scrollTo(0,0);else window.scrollTo(0,y)}
+// demo only: "Send to coach" next to each Done and in the athlete's file (medical pages)
+let sent;try{sent=new Set(JSON.parse(localStorage.getItem(KEY+'_coach')||'[]'))}catch{sent=new Set()}
+const COACH_LABEL='Send to coach',COACH_DONE='Sent to coach ✓';
+function coachButtons(){if(!/medical staff/i.test(root.textContent))return;
+  for(const el of togs()){if(el.nextElementSibling&&el.nextElementSibling.dataset.coach)continue;const b=el.cloneNode(false);b.dataset.coach=keyOf(rowOf(el));b.removeAttribute('data-demo-toggle');b.style.marginLeft='6px';el.after(b)}
+  const print=[...root.querySelectorAll('button')].find(b=>b.textContent.trim()==='Print');
+  const pick=[...root.querySelectorAll('select')].find(s=>s.selectedIndex>0&&/·/.test(s.options[s.selectedIndex].text));
+  if(print&&pick&&!(print.previousElementSibling&&print.previousElementSibling.dataset.coach)){const b=print.cloneNode(false);b.dataset.coach='file:'+pick.options[pick.selectedIndex].text.split(' · ')[0];b.style.marginRight='8px';print.before(b)}
+  for(const b of root.querySelectorAll('[data-coach]'))b.textContent=sent.has(b.dataset.coach)?COACH_DONE:COACH_LABEL}
+function show(id,keepScroll){cur=id;const y=window.scrollY;root.innerHTML=D.s[id].map(i=>D.p[i]).join('');marks();coachButtons();if(!keepScroll)window.scrollTo(0,0);else window.scrollTo(0,y)}
 let toastTimer;function toast(text){let t=document.querySelector('.demo-toast');if(!t){t=document.createElement('div');t.className='demo-toast';document.body.append(t)}t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,3500)}
-root.addEventListener('click',(e)=>{const el=e.target.closest(SEL);if(!el||!root.contains(el)||el.tagName==='SELECT')return;const list=[...root.querySelectorAll(SEL)];const i=list.indexOf(el);
+root.addEventListener('click',(e)=>{const el=e.target.closest(SEL);if(!el||!root.contains(el)||el.tagName==='SELECT')return;
+  if(el.dataset.coach){e.preventDefault();const k=el.dataset.coach;sent.has(k)?sent.delete(k):sent.add(k);try{localStorage.setItem(KEY+'_coach',JSON.stringify([...sent]))}catch{};coachButtons();if(sent.has(k))toast('Sent to the coach: a note to talk with the athlete, without her health details.');return}const list=[...root.querySelectorAll(SEL)].filter(x=>!x.dataset.coach);const i=list.indexOf(el);
   if(togs().includes(el)){e.preventDefault();const row=rowOf(el);const k=keyOf(row);done.has(k)?done.delete(k):done.add(k);save();marks();return}
   const to=D.n[cur][i];if(to!==undefined){e.preventDefault();const sameView=el.closest('nav')===null;show(to,sameView);return}
   if(el.tagName==='A'&&!(el.getAttribute('href')||'').startsWith('#'))return;
   e.preventDefault();toast(/save|salva|send|invia|add|aggiungi|delete|elimina|remove|rimuovi/i.test(el.textContent)||el.type==='submit'?'This is a demo: nothing is saved. In BAB the staff records it for the athlete.':'Not active in the demo.')});
-root.addEventListener('change',(e)=>{const el=e.target;if(el.tagName!=='SELECT')return;const list=[...root.querySelectorAll(SEL)];const i=list.indexOf(el);const to=D.n[cur][i+'|'+el.value];if(to!==undefined)show(to,true)});
+root.addEventListener('change',(e)=>{const el=e.target;if(el.tagName!=='SELECT')return;const list=[...root.querySelectorAll(SEL)].filter(x=>!x.dataset.coach);const i=list.indexOf(el);const to=D.n[cur][i+'|'+el.value];if(to!==undefined)show(to,true)});
 root.addEventListener('submit',(e)=>{e.preventDefault();toast('This is a demo: nothing is saved. In BAB the staff records it for the athlete.')});
 show(0);
 </script></body></html>
